@@ -35,3 +35,6 @@ __pycache__/
 
 # Release artifacts (not versioned)
 /releases/
+
+# Local analysis report (not versioned)
+/RAPORT_ANALIZA_C2P.md
