@@ -150,6 +150,15 @@ AMIGA_STUBS_DECL int AmigaGfxMode AMIGA_STUBS_INIT(AMIGA_GFX_AUTO);
 #define AMIGA_VIDEO_NTSC  2
 AMIGA_STUBS_DECL int AmigaVideoMode AMIGA_STUBS_INIT(AMIGA_VIDEO_AUTO);
 
+/* C2P converter selection for the native AGA path, chosen at runtime via the
+ * C2P keyword (CLI "-c2p=..." / icon ToolType "C2P=..."):
+ *   CPU    (default) - 68030 assembly 5-pass chunky->planar (Kalms c5_030).
+ *   LEGACY           - the existing C-LUT converter, kept for A/B testing.
+ * Only meaningful on the 68030 AGA path; the 68060 C2P is unaffected. */
+#define AMIGA_C2P_CPU    0
+#define AMIGA_C2P_LEGACY 1
+AMIGA_STUBS_DECL int AmigaC2PMode AMIGA_STUBS_INIT(AMIGA_C2P_CPU);
+
 /* Set to 1 when an RTG 320x240x8 screen was opened instead of 320x200x8:
  * the game draws its 320x200 image at the top of the screen, the bottom
  * 40 rows stay black, and mouse Y is clamped to the 0..199 play area. */
@@ -529,6 +538,19 @@ static inline void Amiga_C2P_InitLut(void)
         AmigaC2PLut[i] = v;
     }
 }
+
+/* 68030 assembly 5-pass chunky->planar (src/amiga/c2p_c5_030.s, assembled by
+ * vasmm68k_mot for CPU=030 only). Plain C linkage, standard m68k-amigaos-gcc
+ * stack ABI - no regparm/__reg, so all four arguments are passed on the stack.
+ * 'planes' is bm->Planes[0..7]; 'bytes_per_row' is bm->BytesPerRow (>= 40). */
+#ifdef __cplusplus
+extern "C" {
+#endif
+void Amiga_C2P_Kalms_c5_030(const uint8_t *chunky, void * const *planes,
+                            uint32_t bytes_per_row, uint32_t height);
+#ifdef __cplusplus
+}
+#endif
 #endif
 
 /* Opens the game screen (logical 320x200, 8-bit).
@@ -664,8 +686,25 @@ static inline struct Screen* Amiga_OpenGameScreen(int gw, int gh, int gdepth)
                 ? AmigaGameScreen->RastPort.BitMap
                 : NULL;
 #if defined(__mc68030__)
-        Amiga_C2P_InitLut();
-        AmigaLog("[VIDEO] blit path: custom 68030 LUT C2P -> bitplanes");
+        if (AmigaC2PMode == AMIGA_C2P_LEGACY)
+        {
+            Amiga_C2P_InitLut();
+            AmigaLog("[VIDEO] blit path: legacy 68030 C-LUT C2P -> bitplanes");
+        }
+        else if (AmigaAGABitmap && AmigaAGABitmap->BytesPerRow >= 40)
+        {
+            /* CPU mode: the Kalms ASM c5 path handles the whole frame; the
+             * C-LUT is not needed, so its init is skipped. */
+            AmigaLog("[VIDEO] blit path: Kalms 68030 ASM c5 C2P -> bitplanes");
+        }
+        else
+        {
+            /* CPU mode requested but the ASM path is unavailable (bitmap not
+             * validated or BytesPerRow < 40): fall back to the legacy C-LUT. */
+            Amiga_C2P_InitLut();
+            AmigaLog("[VIDEO] blit path: Kalms 68030 ASM c5 unavailable "
+                     "(stride < 40); falling back to legacy 68030 C-LUT C2P");
+        }
 #else
         AmigaLog("[VIDEO] blit path: custom AGA C2P -> bitplanes");
 #endif
@@ -1007,6 +1046,17 @@ static inline void Amiga_C2P_Block32(const uint8_t *chunky, uint32_t **planes, i
  * needs ~4x fewer chip-memory bus cycles than byte-oriented OS conversion. */
 static inline void Amiga_C2P_BlitScreen(struct BitMap *bm, const uint8_t *chunky)
 {
+#if defined(__mc68030__)
+    /* CPU mode: hand the whole frame to the 68030 assembly 5-pass converter.
+     * Requires a validated bitmap with a stride of at least 40 bytes/row; on
+     * any other case fall through to the C-LUT loop below. */
+    if (AmigaC2PMode == AMIGA_C2P_CPU && bm->BytesPerRow >= 40) {
+        Amiga_C2P_Kalms_c5_030(chunky, (void * const *)bm->Planes,
+                               (uint32_t)bm->BytesPerRow,
+                               (uint32_t)AMIGA_GAME_HEIGHT);
+        return;
+    }
+#endif
     int y, blk;
     uint8_t *p0 = (uint8_t *)bm->Planes[0];
     uint8_t *p1 = (uint8_t *)bm->Planes[1];

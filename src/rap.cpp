@@ -368,6 +368,43 @@ RAP_ParseVideo(
 }
 
 /*
+ * RAP_ParseC2P() - handles the C2P=<impl> keyword from the CLI ("-c2p=cpu")
+ * and Workbench icon ToolTypes ("C2P=CPU"). Values: CPU (default), LEGACY.
+ * CPU selects the 68030 assembly 5-pass chunky->planar converter; LEGACY
+ * selects the existing C-LUT converter for A/B comparison. Returns 1 when
+ * the argument was recognized.
+ */
+static int
+RAP_ParseC2P(
+    const char *arg
+)
+{
+    extern int AmigaC2PMode;
+    const char *value;
+
+    if (RAP_StrCaseStartsWith(arg, "-c2p="))
+        value = arg + 5;
+    else if (RAP_StrCaseStartsWith(arg, "c2p="))
+        value = arg + 4;
+    else
+        return 0;
+
+    if (RAP_StrCaseEqual(value, "cpu"))
+        AmigaC2PMode = AMIGA_C2P_CPU;
+    else if (RAP_StrCaseEqual(value, "legacy"))
+        AmigaC2PMode = AMIGA_C2P_LEGACY;
+    else
+    {
+        printf("Unknown C2P '%s' - valid values: CPU, LEGACY "
+               "(using default CPU)\n", value);
+        AmigaC2PMode = AMIGA_C2P_CPU;
+    }
+
+    AmigaLog("[VIDEO] C2P mode parsed: %s -> mode=%d", value, AmigaC2PMode);
+    return 1;
+}
+
+/*
  * RAP_ParseMusic() - handles the MUSIC=<mode> keyword from the CLI
  * ("-music=CAMD") and Workbench icon ToolTypes ("MUSIC=CAMD").
  * Values: ADLIB (built-in OPL3 emulation), CAMD (General MIDI via
@@ -865,6 +902,25 @@ RAP_ParseWorkbenchToolTypes(
             }
             buf[6 + i] = 0;
             RAP_ParseVideo(buf);
+        }
+
+        /* C2P=CPU|LEGACY - AGA chunky->planar implementation for 68030
+         * (CPU = Kalms 5-pass assembly, default; LEGACY = C-LUT converter
+         * for A/B testing). No effect on the 68060 C2P path. */
+        s = FindToolType((CONST_STRPTR *)tt, "C2P");
+        if (s && *s)
+        {
+            char buf[64];
+            int i = 0;
+
+            strcpy(buf, "c2p=");
+            while (s[i] && i < (int)sizeof(buf) - 5)
+            {
+                buf[4 + i] = s[i];
+                i++;
+            }
+            buf[4 + i] = 0;
+            RAP_ParseC2P(buf);
         }
 
         /* MUSIC=ADLIB|CAMD|MHI|OFF - music backend selection (same values
@@ -2248,6 +2304,13 @@ main(
          * verified 320x200 presentation); AUTO uses the default native AGA
          * mode. Has no effect on RTG. See RAP_ParseVideo() above. */
         else if (RAP_ParseVideo(argv[loop]))
+        {
+        }
+        /* -c2p=CPU|LEGACY selects the AGA chunky->planar implementation on
+         * 68030: CPU (default) uses the Kalms 5-pass assembly converter,
+         * LEGACY uses the C-LUT converter for A/B testing. Has no effect on
+         * the 68060 C2P path. See RAP_ParseC2P() above. */
+        else if (RAP_ParseC2P(argv[loop]))
         {
         }
         /* -music=ADLIB|CAMD|MHI|WAVE|OFF selects the music backend:
