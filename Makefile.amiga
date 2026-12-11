@@ -20,6 +20,7 @@ CXX       = $(PREFIX)-g++
 LD        = $(PREFIX)-g++
 STRIP     = $(PREFIX)-strip
 OBJDUMP   = $(PREFIX)-objdump
+VASM      = vasmm68k_mot
 
 # -----------------------------------------------------------------------------
 # Build variant selection
@@ -45,6 +46,11 @@ OBJDUMP   = $(PREFIX)-objdump
 NOFPU     ?= 0
 CPU       ?= 060
 
+# Assembly sources (vasm / Motorola syntax). Empty by default; only the 68030
+# branch below adds the Kalms 5-pass C2P routine, so the 68060 builds never
+# assemble or link it.
+SRCS_ASM  =
+
 ifeq ($(CPU),030)
   # ---- 68030 variants ----
   ifeq ($(NOFPU),1)
@@ -60,6 +66,8 @@ ifeq ($(CPU),030)
     CPU_FLAGS  = -m68030 -m68881
     LINK_FLAGS = -m68030 -m68881
   endif
+  # 68030-only: Mikael Kalms 5-pass chunky->planar, assembled by vasmm68k_mot.
+  SRCS_ASM = src/amiga/c2p_c5_030.s
 else ifeq ($(CPU),060)
   # ---- 68060 variants (existing behavior, unchanged) ----
   ifeq ($(NOFPU),1)
@@ -245,7 +253,8 @@ SRCS_C    =
 # -----------------------------------------------------------------------------
 OBJS_CXX  = $(SRCS_CXX:src/%.cpp=$(BUILDDIR)/%.o)
 OBJS_C    = $(SRCS_C:src/%.c=$(BUILDDIR)/%.o)
-OBJS      = $(OBJS_CXX) $(OBJS_C)
+OBJS_ASM  = $(SRCS_ASM:src/%.s=$(BUILDDIR)/%.o)
+OBJS      = $(OBJS_CXX) $(OBJS_C) $(OBJS_ASM)
 
 # Dependencies
 DEPS      = $(OBJS:.o=.d)
@@ -288,6 +297,13 @@ $(BUILDDIR)/%.o: src/%.c
 	$(ECHO) "  CC      $<"
 	$(Q)mkdir -p $(dir $@)
 	$(Q)$(CC) $(CFLAGS) $(INCLUDES) -MMD -MP -c $< -o $@
+
+# Assemble 68030 assembly sources (vasm, Motorola syntax). SRCS_ASM is empty
+# on every non-030 target, so this rule never fires outside the 68030 builds.
+$(BUILDDIR)/%.o: src/%.s
+	$(ECHO) "  VASM    $<"
+	$(Q)mkdir -p $(dir $@)
+	$(Q)$(VASM) -Faout -m68030 -o $@ $<
 
 dirs:
 	$(Q)mkdir -p $(BUILDDIR)
