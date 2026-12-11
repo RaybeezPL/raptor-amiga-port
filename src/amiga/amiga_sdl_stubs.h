@@ -222,6 +222,15 @@ AMIGA_STUBS_DECL struct Window *AmigaGameWindow AMIGA_STUBS_INIT(NULL);
  * dereference + Depth==8 check. RTG (P96/CGX) paths never set or read it. */
 AMIGA_STUBS_DECL struct BitMap *AmigaAGABitmap AMIGA_STUBS_INIT(NULL);
 
+/* Per-frame dirty flag for the native AGA C2P path.  Set to 1 whenever the game
+ * writes to the logical chunky framebuffer (displayscreen == I_VideoBuffer, the
+ * source of Amiga_C2P_BlitScreen); cleared to 0 by Amiga_BlitScreen after a
+ * chunky->planar conversion.  When 0, the AGA C2P conversion is skipped so an
+ * unchanged frame is not reconverted every 70 Hz.  RTG (P96/CGX) and the generic
+ * WriteChunkyPixels fallback never read or clear it.  Initialized to 1 so the
+ * very first present after Amiga_OpenGameScreen always converts. */
+AMIGA_STUBS_DECL int AmigaFrameDirty AMIGA_STUBS_INIT(1);
+
 #if defined(__mc68030__)
 /* 68030-only nibble-spread C2P lookup table. */
 AMIGA_STUBS_DECL uint32_t AmigaC2PLut[256];
@@ -571,6 +580,10 @@ static inline struct Screen* Amiga_OpenGameScreen(int gw, int gh, int gdepth)
     if (AmigaGameScreen) {
         return AmigaGameScreen;
     }
+
+    /* A freshly opened screen has no converted bitplanes yet; force the first
+     * present to run the C2P regardless of the game's dirty bookkeeping. */
+    AmigaFrameDirty = 1;
 
     AmigaLog("[VIDEO] === Amiga_OpenGameScreen: GFX=%s (logical %dx%dx%d) ===",
              AmigaGfxMode == AMIGA_GFX_AGA ? "AGA" :
@@ -1129,9 +1142,17 @@ static inline void Amiga_BlitScreen(struct Window *win, const uint8_t *chunky)
         return;
     }
 
-    /* Native AGA path: custom C2P directly into the screen bitplanes. */
+    /* Native AGA path: custom C2P directly into the screen bitplanes.  When the
+     * logical frame has not changed since the last conversion (AmigaFrameDirty
+     * == 0) the chunky->planar work is skipped: the bitplanes already on screen
+     * are identical to what a fresh conversion would produce.  Applies to both
+     * the 68030 and 68060 AGA C2P paths; the RTG/WCP paths above never consult
+     * the flag. */
     if (AmigaBlitMode == AMIGA_BLIT_AGA_C2P && AmigaAGABitmap) {
-        Amiga_C2P_BlitScreen(AmigaAGABitmap, chunky);
+        if (AmigaFrameDirty) {
+            Amiga_C2P_BlitScreen(AmigaAGABitmap, chunky);
+            AmigaFrameDirty = 0;
+        }
         return;
     }
 

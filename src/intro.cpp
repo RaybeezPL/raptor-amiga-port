@@ -844,6 +844,7 @@ INTRO_Credits(
     SND_PlaySong(-1, 0, 1);
     
     memset(displayscreen, 0, 64000);
+    AMIGA_MARK_FRAME_DIRTY();
     memset(displaybuffer, 0, 64000);
     
     pic2 = (char*)GLB_GetItem(FILE12d_CYGNUS_PIC);

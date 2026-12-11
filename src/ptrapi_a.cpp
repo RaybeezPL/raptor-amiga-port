@@ -50,6 +50,7 @@ PTR_Erase(
     void
 )
 {
+    AMIGA_MARK_FRAME_DIRTY();
     int loop;
     
     for (loop = 0; loop < CURSORHEIGHT; loop++)
@@ -66,6 +67,7 @@ PTR_ClipErase(
     void
 )
 {
+    AMIGA_MARK_FRAME_DIRTY();
     int loop;
     
     for (loop = 0; loop < cursorloopy; loop++)
@@ -82,6 +84,7 @@ PTR_Draw(
     void
 )
 {
+    AMIGA_MARK_FRAME_DIRTY();
     int loop, i;
     
     for (loop = 0; loop < cursorloopy; loop++)

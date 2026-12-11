@@ -48,6 +48,7 @@ TILE_ShakeScreen(
     void
 )
 {
+    AMIGA_MARK_FRAME_DIRTY();
     int loop;
     char *src = displaybuffer + 12;
     char *dst = displayscreen + g_mapleft - 4;
@@ -70,6 +71,7 @@ TILE_DisplayScreen(
     void
 )
 {
+    AMIGA_MARK_FRAME_DIRTY();
     int loop;
     char *src = displaybuffer + MAP_LEFT;
     char *dst = displayscreen + MAP_LEFT;

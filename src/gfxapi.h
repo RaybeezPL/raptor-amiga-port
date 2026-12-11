@@ -63,6 +63,19 @@ extern char *displayscreen;
 extern int ud_x, ud_y, ud_lx, ud_ly;
 extern int o_ud_x, o_ud_y, o_ud_lx, o_ud_ly;
 extern int update_start;
+
+/* Marks the current logical frame as changed so the Amiga native AGA C2P path
+ * reconverts chunky->planar on the next present.  No-op on non-Amiga builds, so
+ * the host SDL path and game logic are untouched.  The storage (AmigaFrameDirty)
+ * lives in the Amiga SDL-stub globals with plain C++ linkage (not extern "C"),
+ * matching its AMIGA_STUBS_DECL declaration in amiga_sdl_stubs.h. */
+#ifdef __AMIGA__
+extern int AmigaFrameDirty;
+#define AMIGA_MARK_FRAME_DIRTY() ((void)(AmigaFrameDirty = 1))
+#else
+#define AMIGA_MARK_FRAME_DIRTY() ((void)0)
+#endif
+
 extern char *gfx_inmem;
 extern int gfx_xp, gfx_yp;
 extern int gfx_lx, gfx_ly;

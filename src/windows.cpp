@@ -562,6 +562,7 @@ WIN_Credits(
     SWD_DestroyWindow(window);
     memset(displaybuffer, 0, 64000);
     memset(displayscreen, 0, 64000);
+    AMIGA_MARK_FRAME_DIRTY();
     GFX_SetPalette(palette, 0);
     KBD_Clear();
     
@@ -2196,6 +2197,7 @@ WIN_MainMenu(
             SWD_DestroyWindow(window);
             memset(displaybuffer, 0, 64000);
             memset(displayscreen, 0, 64000);
+            AMIGA_MARK_FRAME_DIRTY();
             WIN_MainAuto(cur_opt);
             cur_opt = 0;
             window = SWD_InitMasterWindow(FILE132_MAIN_SWD);

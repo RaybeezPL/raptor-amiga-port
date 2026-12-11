@@ -53,6 +53,7 @@ GFX_DisplayScreen(
     void
 )
 {
+    AMIGA_MARK_FRAME_DIRTY();
     int loop;
     char *src = &displaybuffer[ud_y * SCREENWIDTH + ud_x];
     char *dest = &displayscreen[ud_y * SCREENWIDTH + ud_x];

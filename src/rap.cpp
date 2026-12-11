@@ -1339,6 +1339,7 @@ RAP_DisplayShieldLevel(
     unsigned int curs, addx;
     int loop;
 
+    AMIGA_MARK_FRAME_DIRTY();
     outbuf = &displayscreen[ylookup[199] + xpos];
 
     addx = (SHIELD_COLOR_RUN << 16) / MAX_SHIELD;
@@ -1712,6 +1713,7 @@ Do_Game(
     
     memset(displaybuffer, 0, 64000);
     memset(displayscreen, 0, 64000);
+    AMIGA_MARK_FRAME_DIRTY();
     
     local_cnt = GFX_GetFrameCount();
     
@@ -1746,6 +1748,7 @@ Do_Game(
             IPT_End();
             HELP_Win("OVERVW06_TXT");
             memset(displayscreen, 0, 64000);
+            AMIGA_MARK_FRAME_DIRTY();
             IPT_Start();
             g_oldsuper = -1;
             g_oldshield = -1;
